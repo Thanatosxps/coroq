@@ -47,9 +47,13 @@ fn load_now() {
         return;
     }
     let tier = unlocker::family();
-    let outcome = match decide(tier) {
-        Err(outcome) => outcome,
-        Ok(forced) => load_checked(tier, forced.then_some("COROQ_MFG_UNLOCKER=force")),
+    let outcome = if unlocker::native_streamline() {
+        Outcome { loaded: false, reason_id: "native_sl", reason: "native Streamline needs no unlocker".into(), tier }
+    } else {
+        match decide(tier) {
+            Err(outcome) => outcome,
+            Ok(forced) => load_checked(tier, forced.then_some("COROQ_MFG_UNLOCKER=force")),
+        }
     };
     if outcome.loaded {
         println!(
@@ -177,13 +181,20 @@ fn load_checked(tier: &'static str, forced_by: Option<&'static str>) -> Outcome 
 
 pub(super) fn before_device() {
     report_section();
-    coroq_hle::settings::read_route_setting();
-    let route = decide_route();
+    let dlss_2x = coroq_hle::settings::read_route_setting();
+    let route = decide_route(dlss_2x);
     println!("mfg unlocker   {}", route.line());
     unlocker::set_route(route);
 }
 
-fn decide_route() -> unlocker::Route {
+fn native_streamline(tier: &str, dlss_2x: bool, backend: Option<&str>) -> bool {
+    dlss_2x && match backend.unwrap_or("auto").trim() {
+        "auto" | "streamline" => matches!(tier, "rtx40" | "rtx50"),
+        _ => false,
+    }
+}
+
+fn decide_route(dlss_2x: bool) -> unlocker::Route {
     use unlocker::{Route, RouteState};
     let off = |reason_id: &'static str, reason: String, tier: &'static str| Route {
         state: RouteState::Off,
@@ -243,7 +254,11 @@ fn decide_route() -> unlocker::Route {
         );
     }
     let tier = unlocker::family_before_device();
-    if !forced && !matches!(tier, "rtx30" | "rtx20") {
+    let native = !forced
+        && native_streamline(tier, dlss_2x, std::env::var("COROQ_NATIVE_FG_BACKEND").ok().as_deref())
+        && unlocker::route_fallback().is_none()
+        && !std::env::var("COROQ_MFG_UNLOCKER").is_ok_and(|s| s.trim().eq_ignore_ascii_case("force"));
+    if !forced && !native && !matches!(tier, "rtx30" | "rtx20") {
         return off("no_target", format!("an RTX 20 or 30 takes it; this card is {tier}"), tier);
     }
     if !forced && coroq_hle::settings::xess_at_start() {
@@ -277,7 +292,7 @@ fn decide_route() -> unlocker::Route {
             }
             Some(DlssFgAtStart::Asked) | None => {}
         }
-        if let Some(folder) = streamline_missing() {
+        if !native && let Some(folder) = streamline_missing() {
             return Route {
                 state: RouteState::Failed,
                 reason_id: "streamline_refused",
@@ -302,6 +317,24 @@ fn decide_route() -> unlocker::Route {
             ),
             tier,
         );
+    }
+    if native {
+        let ready = streamline_folder().is_some_and(|folder| {
+            ["sl.interposer.dll", "sl.common.dll", "sl.reflex.dll", "sl.pcl.dll", "sl.dlss_g.dll", "nvngx_dlssg.dll"]
+                .iter()
+                .all(|name| folder.join(name).is_file())
+        });
+        if !ready {
+            return off("native_sl_missing", "native Streamline files incomplete, keeping NGX".into(), tier);
+        }
+        return Route {
+            state: RouteState::Taken,
+            reason_id: "native_sl",
+            reason: format!("native Streamline DLSS frame generation on {tier}, without MFG Unlocker"),
+            tier,
+            sl_result: None,
+            step: None,
+        };
     }
     let outcome = load_checked(tier, forced.then_some("COROQ_DLSS_FG_RTX2030=force"));
     if !outcome.loaded {
@@ -563,6 +596,21 @@ fn drain() {
 #[cfg(test)]
 mod route_tests {
     use super::preload_by;
+
+    #[test]
+    fn native_streamline_is_limited_to_fixed_2x() {
+        use super::native_streamline;
+        assert!(native_streamline("rtx50", true, None));
+        assert!(native_streamline("rtx40", true, None));
+        assert!(native_streamline("rtx40", true, Some("streamline")));
+        for tier in ["rtx50", "rtx40", "rtx30", "rtx20", "other"] {
+            assert!(!native_streamline(tier, false, Some("streamline")));
+            assert!(!native_streamline(tier, true, Some("ngx")));
+            if !matches!(tier, "rtx50" | "rtx40") {
+                assert!(!native_streamline(tier, true, Some("streamline")));
+            }
+        }
+    }
 
     #[test]
     fn only_a_one_preloads_streamline() {

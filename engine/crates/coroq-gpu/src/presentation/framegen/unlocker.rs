@@ -296,6 +296,7 @@ impl Route {
     pub fn line(&self) -> String {
         match self.state {
             RouteState::Off => format!("DLSS frame generation on an RTX 20 or 30: off ({}): {}", self.reason_id, self.reason),
+            RouteState::Taken if self.reason_id == "native_sl" => self.reason.clone(),
             RouteState::Taken => format!(
                 "DLSS frame generation on an RTX 20 or 30 (unofficial, experimental): taken on this {} ({}), through \
                  Streamline, up to {}x within what Streamline says of the card (COROQ_DLSS_ROUTE_MFG)",
@@ -348,6 +349,10 @@ pub fn route_state() -> RouteState {
 
 pub fn route() -> Option<Route> {
     route_held().clone()
+}
+
+pub fn native_streamline() -> bool {
+    route().is_some_and(|r| r.state == RouteState::Taken && r.reason_id == "native_sl")
 }
 
 pub fn route_taken() -> bool {

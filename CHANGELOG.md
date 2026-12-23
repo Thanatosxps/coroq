@@ -8,7 +8,11 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
-Nothing yet.
+### Fixed
+
+- Prefer native Streamline for fixed DLSS frame generation at 2x on RTX 40 and 50 to avoid artifacts reported on RTX 5080.
+  Set COROQ_NATIVE_FG_BACKEND=ngx to keep the previous path.
+  Native Streamline uses Reflex markers by default. COROQ_SL_REFLEX_MARKERS_OPT=0 disables this.
 
 ## [1.4.2] - 2026-12-23
 

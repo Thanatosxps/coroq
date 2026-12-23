@@ -706,6 +706,9 @@ pub fn prepare() -> Vec<String> {
                  the menu's multipliers it takes: {}",
                 most + 1,
                 match generator {
+                    Generator::Dlss if crate::presentation::framegen::streamline::handed()
+                        && crate::presentation::framegen::unlocker::native_streamline() =>
+                        "; through native Streamline without MFG Unlocker".to_owned(),
                     Generator::Dlss if crate::presentation::framegen::streamline::handed() => format!(
                         "; through Streamline on an RTX 20 or 30 with MFG Unlocker {} (unofficial, experimental), up \
                          to {}x as Streamline says of the card (it said {}; COROQ_DLSS_ROUTE_MFG)",

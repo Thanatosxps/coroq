@@ -844,10 +844,15 @@ fn markers_to_optimize_by(value: Option<&str>) -> bool {
     })
 }
 
+fn marker_policy(value: Option<&str>, native: bool) -> bool {
+    if value.is_none() { native } else { markers_to_optimize_by(value) }
+}
+
 pub(crate) fn markers_to_optimize() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        let on = markers_to_optimize_by(std::env::var("COROQ_SL_REFLEX_MARKERS_OPT").ok().as_deref());
+        let setting = std::env::var("COROQ_SL_REFLEX_MARKERS_OPT").ok();
+        let on = marker_policy(setting.as_deref(), super::unlocker::native_streamline());
         tracing::info!(
             on,
             "Reflex: Streamline {} the latency markers to optimize its sleep (COROQ_SL_REFLEX_MARKERS_OPT=1 lets it)",
@@ -2052,6 +2057,14 @@ mod untagged_tests {
 #[cfg(test)]
 mod reflex_option_tests {
     use super::markers_to_optimize_by;
+
+    #[test]
+    fn native_streamline_marker_overrides() {
+        assert!(super::marker_policy(None, true));
+        assert!(!super::marker_policy(None, false));
+        assert!(!super::marker_policy(Some("0"), true));
+        assert!(super::marker_policy(Some("1"), false));
+    }
 
     #[test]
     fn marker_optimization_needs_an_explicit_opt_in() {

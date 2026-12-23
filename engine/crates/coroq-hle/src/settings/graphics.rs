@@ -246,11 +246,23 @@ fn dlss_fg_of(fields: Option<&Map<String, Value>>, generation: Option<&str>, gen
     Some(if dlss == Some(false) { DlssFgAtStart::OtherGenerator } else { DlssFgAtStart::Asked })
 }
 
-pub fn read_route_setting() {
+fn fixed_2x(fields: Option<&Map<String, Value>>, generation: Option<&str>) -> bool {
+    if let Some(word) = generation {
+        return word.trim().eq_ignore_ascii_case("2x");
+    }
+    let Some(fields) = fields else { return false };
+    let Some(word) = fields.get("frame_generation").and_then(Value::as_str) else { return false };
+    word.trim().eq_ignore_ascii_case("2x")
+        || (word.trim().eq_ignore_ascii_case("on")
+            && fields.get("frame_generation_multiplier").is_none_or(|v| v.as_u64() == Some(2)))
+}
+
+pub fn read_route_setting() -> bool {
     let mut fields = read_fields();
+    let generation = std::env::var("COROQ_FRAME_GENERATION").ok();
     let dlss = dlss_fg_of(
         fields.as_ref(),
-        std::env::var("COROQ_FRAME_GENERATION").ok().as_deref(),
+        generation.as_deref(),
         std::env::var("COROQ_FRAME_GENERATOR").ok().as_deref(),
     );
     DLSS_FG_AT_START.store(
@@ -277,6 +289,7 @@ pub fn read_route_setting() {
     let generating = matches!(dlss, Some(DlssFgAtStart::Asked | DlssFgAtStart::OtherGenerator));
     let takes = xefg::chosen() && swap_maker::Start::of(swap_maker::Picked::Xess, generating, warp).maker() == swap_maker::Maker::Xess;
     XESS_AT_START.store(takes, Ordering::Relaxed);
+    matches!(dlss, Some(DlssFgAtStart::Asked)) && fixed_2x(fields.as_ref(), generation.as_deref())
 }
 
 pub fn xess_at_start() -> bool {
@@ -1399,6 +1412,19 @@ mod start_tests {
             fields.insert("frame_generator".into(), json!(g));
         }
         fields
+    }
+
+    #[test]
+    fn fixed_2x_respects_environment_and_legacy_multipliers() {
+        let mut fields = file(Some("on"), Some("dlss"));
+        assert!(super::fixed_2x(Some(&fields), None));
+        fields.insert("frame_generation_multiplier".into(), 4.into());
+        assert!(!super::fixed_2x(Some(&fields), None));
+        assert!(super::fixed_2x(Some(&fields), Some("2x")));
+        assert!(super::fixed_2x(Some(&file(Some("2x"), None)), None));
+        for word in ["off", "dynamic", "3x", "4x", "6x", "8x", "bad"] {
+            assert!(!super::fixed_2x(Some(&fields), Some(word)));
+        }
     }
 
     #[test]
