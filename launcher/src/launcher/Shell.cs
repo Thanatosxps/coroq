@@ -110,7 +110,7 @@ internal sealed partial class Shell : Window {
         if (!demo) ShareLanguage();
         Title = "Coroq";
         Width = Math.Min(1280,SystemParameters.WorkArea.Width); Height = Math.Min(800,SystemParameters.WorkArea.Height);
-        MinWidth = Math.Min(960,Width); MinHeight = Math.Min(620,Height);
+        FitTextSize();
         FontFamily = TextFace; FontSize = 14;
         UseLayoutRounding = true; SnapsToDevicePixels = true; WindowStartupLocation = WindowStartupLocation.CenterScreen;
         TextOptions.SetTextFormattingMode(this,TextFormattingMode.Ideal);
@@ -144,7 +144,7 @@ internal sealed partial class Shell : Window {
         };
         SizeChanged += delegate {
             bool tall = view.Height >= 960, wide = WideView; double max = ContentMax;
-            view = new Size(ActualWidth,ActualHeight);
+            view = new Size(ActualWidth / TextScale,ActualHeight / TextScale);
             if ((tall != view.Height >= 960 || wide != WideView || max != ContentMax) && !Locked && stage != null) RenderPage(false);
             else if (pageFit != null) pageFit();
         };
@@ -349,6 +349,18 @@ internal sealed partial class Shell : Window {
         railGlow.Visibility = windowGlass ? Visibility.Collapsed : Visibility.Visible;
     }
     FrameworkElement railGlow;
+    int TextSizeIndex { get { return prefs.launcherTextSize == "small" ? 0 : prefs.launcherTextSize == "large" ? 2 : 1; } }
+    double TextScale { get { return TextSizeIndex == 0 ? 1.0 : TextSizeIndex == 2 ? 1.30 : 1.15; } }
+
+    void FitTextSize() {
+        double scale = TextScale;
+        var area = SystemParameters.WorkArea;
+        MinWidth = Math.Min(960 * scale,area.Width);
+        MinHeight = Math.Min(620 * scale,area.Height);
+        view = new Size(Math.Max(ActualWidth,MinWidth) / scale,Math.Max(ActualHeight,MinHeight) / scale);
+        if (IsLoaded) FitToWorkArea();
+    }
+
     void FitToWorkArea() {
         if (WindowState != WindowState.Normal || demo || Product.TestHeadless || keepOffScreen) return;
         var hwnd = new WindowInteropHelper(this).Handle;
@@ -689,7 +701,9 @@ internal sealed partial class Shell : Window {
         Language = XmlLanguage.GetLanguage(locale.Culture.IetfLanguageTag);
         Materials.Reduced = prefs.solidPanels; WindowFrame.Reduced = prefs.solidPanels; GlassDialog.Preferred = dark;
         Background = windowGlass ? Brushes.Transparent : P("Window");
-        root = new Grid { Background = RailFill, Margin = frameInset }; Content = root;
+        root = new Grid { Background = RailFill, Margin = frameInset };
+        if (TextScale != 1.0) root.LayoutTransform = new ScaleTransform(TextScale,TextScale);
+        Content = root;
         Glass.SetDark(root,dark);
         layers.Clear(); focusOwed = null;
         layout = new Grid();

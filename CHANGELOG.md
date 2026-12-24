@@ -8,7 +8,10 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- Choose Small, Medium or Large text in the launcher's general settings. The launcher scales controls with the text
+  and remembers the selection across restarts and language changes.
 
 ## [1.4.2] - 2026-12-23
 

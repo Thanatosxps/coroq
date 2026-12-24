@@ -4872,6 +4872,9 @@ internal static class Checks {
             case "segmentEdge":
                 Shell.SegmentEdgeChecks(home);
                 break;
+            case "launcherTextSize":
+                Shell.LauncherTextSizeChecks(home,p);
+                break;
             case "settingsLayout":
                 Shell.SettingsLayoutChecks(home);
                 break;

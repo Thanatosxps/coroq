@@ -203,6 +203,40 @@ internal sealed partial class Shell {
         Console.WriteLine("narrowRows: " + rows + " rows whole inside the list, their names beside their controls, every page with its folds open, no word cut in two, the first help, the bar of the changes and the preset with its two buttons whole, 5 window widths, 4 languages");
     }
 
+    internal static void LauncherTextSizeChecks(string home,Preferences stored) {
+        UiContext();
+        Motion.Still = true;
+        foreach (string code in Locale.Codes) {
+            var shell = SettingsWindow(home,code);
+            try {
+                shell.page = "settings";
+                shell.section = "general";
+                shell.Draw();
+                var size = new Size(1280,830);
+                Action layout = delegate {
+                    shell.root.Measure(size);
+                    shell.root.Arrange(new Rect(size));
+                    shell.root.UpdateLayout();
+                };
+                foreach (string choice in new[] { "small", "large", "medium" }) {
+                    layout();
+                    string label = shell.T("launcher" + Char.ToUpperInvariant(choice[0]) + choice.Substring(1));
+                    Func<RadioButton> button = () => Below<RadioButton>(shell.root).Single(x => x.Content as string == label);
+                    button().IsChecked = true;
+                    layout();
+                    double scale = choice == "small" ? 1.0 : choice == "large" ? 1.30 : 1.15;
+                    if (shell.prefs.launcherTextSize != choice || button().IsChecked != true || button().ActualWidth <= 0 ||
+                        Math.Abs(shell.root.LayoutTransform.Value.M11 - scale) > 0.001)
+                        throw new InvalidOperationException("launcherTextSize: " + code + " " + choice);
+                    stored.launcherTextSize = shell.prefs.launcherTextSize;
+                    stored.Write(home);
+                    if (Preferences.Load(home).launcherTextSize != choice)
+                        throw new InvalidOperationException("launcherTextSize: could not restore " + choice);
+                }
+            } finally { shell.Close(); }
+        }
+    }
+
     internal static void SettingsLayoutChecks(string home) {
         UiContext();
         Motion.Still = true;

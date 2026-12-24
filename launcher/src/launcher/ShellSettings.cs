@@ -90,6 +90,15 @@ internal sealed partial class Shell {
             bool next = ThemeDark();
             if (next != dark) { dark = next; KeepFocus(delegate { Chrome(); Draw(); }); }
         }));
+        var sizes = new[] { "small", "medium", "large" };
+        SettingLine(look,T("launcherTextSize"),Segmented(T("launcherTextSize"),
+            new[] { T("launcherSmall"), T("launcherMedium"), T("launcherLarge") },
+            TextSizeIndex,i => {
+                if (i == TextSizeIndex) return;
+                prefs.launcherTextSize = sizes[i];
+                if (!demo) Persist();
+                KeepFocus(delegate { FitTextSize(); Draw(); });
+            }));
         bool solid = Materials.SystemOpaque, calm = !demo && WindowsCalm;
         SettingLine(look,T("reduceTransparency"),Switch(T("reduceTransparency"),prefs.solidPanels || solid,!solid,on => {
             prefs.solidPanels = on; if (!demo) Persist(); KeepFocus(delegate { Chrome(); Draw(); });
